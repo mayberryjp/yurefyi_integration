@@ -59,11 +59,11 @@ test("shows the latest sensor without merging separate earthquakes", () => {
     states: {
       "sensor.tokyo": {
         state: "2026-01-01T00:00:00Z",
-        attributes: { friendly_name: "Tokyo", observed_shindo: "5", max_shindo: "6", magnitude: 5, epicenter: "<b>Bay</b>" },
+        attributes: { friendly_name: "Tokyo", event_id: "20260101000000", observed_shindo: "5", max_shindo: "6", magnitude: 5, epicenter: "<b>Bay</b>" },
       },
       "sensor.osaka": {
         state: "2026-01-02T00:00:00Z",
-        attributes: { friendly_name: "Osaka", max_shindo: "3", magnitude: 2.5, epicenter: "Osaka Bay" },
+        attributes: { friendly_name: "Osaka", event_id: "20260102000000", max_shindo: "3", magnitude: 2.5, epicenter: "Osaka Bay" },
       },
     },
   };
@@ -75,7 +75,30 @@ test("shows the latest sensor without merging separate earthquakes", () => {
   assert.match(find(rows[0], "row-detail").textContent, /<b>Bay<\/b>/);
   assert.equal(find(rows[0], "badge").attributes["aria-label"], "Observed shindo: 5");
   assert.equal(find(rows[1], "badge").attributes["aria-label"], "Maximum shindo: 3");
+  assert.equal(find(card.shadowRoot, "site-link").attributes.href, "https://yure.fyi/");
+  assert.equal(find(find(card.shadowRoot, "feature"), "event-link").attributes.href, "https://yure.fyi/20260102000000");
+  assert.equal(find(rows[0], "event-link").attributes.href, "https://yure.fyi/20260101000000");
+  assert.equal(find(rows[1], "event-link").attributes.href, "https://yure.fyi/20260102000000");
+  assert.match(find(rows[0], "event-link").attributes["aria-label"], /Tokyo earthquake/);
+  for (const link of [find(card.shadowRoot, "site-link"), ...all(card.shadowRoot, "event-link")]) {
+    assert.equal(link.attributes.target, "_blank");
+    assert.equal(link.attributes.rel, "noopener noreferrer");
+  }
   assert.equal(context.window.customCards[0].name, "Yure FYI");
+});
+
+test("does not construct event links from missing, unsafe or unavailable IDs", () => {
+  const card = new registry["yure-fyi-card"]();
+  card.setConfig({ entities: ["sensor.unsafe", "sensor.missing", "sensor.offline"] });
+  card.hass = {
+    states: {
+      "sensor.unsafe": { state: "2026-01-01T00:00:00Z", attributes: { event_id: "../../other" } },
+      "sensor.missing": { state: "2026-01-01T00:00:00Z", attributes: {} },
+      "sensor.offline": { state: "unavailable", attributes: { event_id: "20260101000000" } },
+    },
+  };
+  assert.equal(all(card.shadowRoot, "event-link").length, 0);
+  assert.equal(find(card.shadowRoot, "site-link").attributes.href, "https://yure.fyi/");
 });
 
 test("keeps an invalid timestamp visible without making it the latest event", () => {

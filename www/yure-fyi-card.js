@@ -38,6 +38,21 @@ class YureFyiCard extends HTMLElement {
     return Number.isNaN(date.getTime()) ? state : date.toLocaleString(this._hass.locale?.language);
   }
 
+  link(className, text, url, label) {
+    const link = this.element("a", className, text);
+    link.setAttribute("href", url);
+    link.setAttribute("target", "_blank");
+    link.setAttribute("rel", "noopener noreferrer");
+    link.setAttribute("aria-label", label);
+    return link;
+  }
+
+  eventUrl(attributes) {
+    return typeof attributes.event_id === "string" && /^\d{14}$/.test(attributes.event_id)
+      ? `https://yure.fyi/${attributes.event_id}`
+      : null;
+  }
+
   render() {
     if (!this.config || !this._hass) return;
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
@@ -59,7 +74,12 @@ class YureFyiCard extends HTMLElement {
       .title { margin:0; font-size:17px; font-weight:650; letter-spacing:.02em; overflow-wrap:anywhere; }
       .subtitle, .eyebrow, .metric-label, .list-title, .list-count { color:var(--yure-muted); font-size:10px; letter-spacing:.1em; text-transform:uppercase; }
       .subtitle { margin-top:3px; font-size:9px; }
-      .header-side { color:var(--yure-muted); font-size:10px; text-align:right; line-height:1.35; }
+      .site-link, .event-link { color:var(--primary-text-color, #2c342e); font-size:11px; text-decoration:none; }
+      .site-link { flex:none; text-align:right; }
+      .event-link { display:inline-block; margin-top:11px; font-size:11px; font-weight:600; }
+      .row-name.event-link { display:inline; margin:0; font-size:13px; }
+      .site-link:hover, .event-link:hover { text-decoration:underline; }
+      .site-link:focus-visible, .event-link:focus-visible { outline:2px solid var(--yure-accent); outline-offset:3px; border-radius:2px; }
       .feature { position:relative; overflow:hidden; margin:0 12px; padding:16px; border:1px solid var(--yure-line);
         border-radius:8px; background:var(--secondary-background-color, #edf2eb); }
       .feature::after { content:""; position:absolute; width:142px; height:142px; right:-42px; top:-57px;
@@ -92,7 +112,7 @@ class YureFyiCard extends HTMLElement {
       .badge-label { display:block; margin-top:2px; color:var(--yure-muted); font-size:8px; font-weight:400; text-transform:uppercase; }
       .row-status { color:var(--yure-muted); font-size:12px; }
       .footer { padding:11px 16px 14px; border-top:1px solid var(--yure-line); color:var(--yure-muted); font-size:10px; line-height:1.5; }
-      @container (max-width:320px) { .header-side { display:none; } .feature { padding:13px; } .place { font-size:20px; }
+      @container (max-width:320px) { .header { flex-wrap:wrap; } .feature { padding:13px; } .place { font-size:20px; }
         .row { align-items:flex-start; } .row-metrics { gap:6px; } }
     `;
 
@@ -112,7 +132,7 @@ class YureFyiCard extends HTMLElement {
     const brand = this.element("div", "brand");
     brand.append(this.element("h2", "title", this.config.title || "Yure FYI"));
     brand.append(this.element("div", "subtitle", "Japan · Earthquake monitor"));
-    header.append(mark, brand, this.element("div", "header-side", "LATEST\nMATCHES"));
+    header.append(mark, brand, this.link("site-link", "Open atlas ↗", "https://yure.fyi/", "Open Yure FYI atlas (opens in a new tab)"));
     card.append(header);
 
     const entries = this.config.entities.map((id) => {
@@ -147,6 +167,8 @@ class YureFyiCard extends HTMLElement {
       occurred.append(this.element("div", "feature-time", this.formatTime(latest.state.state)));
       metrics.append(magnitude, occurred);
       feature.append(top, metrics);
+      const eventUrl = this.eventUrl(attrs);
+      if (eventUrl) feature.append(this.link("event-link", "View earthquake ↗", eventUrl, "View earthquake on Yure FYI (opens in a new tab)"));
     } else {
       feature.append(this.element("div", "eyebrow", "Latest matching earthquake"));
       feature.append(this.element("div", "empty-feature", "No dated earthquake available from the selected sensors."));
@@ -161,7 +183,11 @@ class YureFyiCard extends HTMLElement {
       const attrs = state?.attributes || {};
       const row = this.element("div", "row");
       const copy = this.element("div", "row-copy");
-      copy.append(this.element("div", "row-name", attrs.friendly_name || id));
+      const eventUrl = available ? this.eventUrl(attrs) : null;
+      const name = attrs.friendly_name || id;
+      copy.append(eventUrl
+        ? this.link("row-name event-link", `${name} ↗`, eventUrl, `View ${name} earthquake on Yure FYI (opens in a new tab)`)
+        : this.element("div", "row-name", name));
       if (!available) {
         const status = !state ? "Entity not found" : state.state === "unavailable"
           ? "Unavailable — earthquake data may be out of date."

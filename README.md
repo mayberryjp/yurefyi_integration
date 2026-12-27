@@ -52,7 +52,7 @@ entities:
   - sensor.yure_fyi_any_prefecture
 ```
 
-The card highlights the most recent matching earthquake and shows the latest state of each configured sensor; different selections may refer to different earthquakes. It is not an earthquake history. Its entity list must be updated if the monitored sensors change. Open `card-preview.html` in a browser to see light and dark examples with sample data.
+The card highlights the most recent matching earthquake and shows the latest state of each configured sensor; different selections may refer to different earthquakes. It links to the Yure FYI atlas and, when an event has a 14-digit JMA ID, to that earthquake's page. An event may not be present in the website's archive. The card is not an earthquake history. Its entity list must be updated if the monitored sensors change. Open `card-preview.html` in a browser to see light and dark examples with sample data.
 
 ### Automation example
 
