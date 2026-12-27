@@ -1,0 +1,11 @@
+{
+  "domain": "yure_fyi",
+  "name": "Yure FYI",
+  "version": "0.1.0",
+  "config_flow": true,
+  "documentation": "https://github.com/mayberryjp/yurefyi_integration",
+  "issue_tracker": "https://github.com/mayberryjp/yurefyi_integration/issues",
+  "codeowners": ["@mayberryjp"],
+  "iot_class": "cloud_polling",
+  "requirements": []
+}

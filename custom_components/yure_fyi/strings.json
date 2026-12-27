@@ -1,0 +1,41 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to the earthquake API",
+        "description": "Enter the base URL of a service implementing the Yure FYI API contract.",
+        "data": {
+          "api_url": "API base URL",
+          "prefectures": "Observed prefectures",
+          "any_prefecture": "Any prefecture",
+          "large_earthquake": "Any large earthquake",
+          "large_threshold": "Large earthquake minimum shindo"
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Enter an HTTP or HTTPS base URL without credentials, query, or fragment.",
+      "cannot_connect": "Could not connect to a compatible earthquake API.",
+      "no_selection": "Select at least one prefecture or aggregate."
+    },
+    "abort": {
+      "already_configured": "This API URL is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Earthquake selections",
+        "data": {
+          "prefectures": "Observed prefectures",
+          "any_prefecture": "Any prefecture",
+          "large_earthquake": "Any large earthquake",
+          "large_threshold": "Large earthquake minimum shindo"
+        }
+      }
+    },
+    "error": {
+      "no_selection": "Select at least one prefecture or aggregate."
+    }
+  }
+}
