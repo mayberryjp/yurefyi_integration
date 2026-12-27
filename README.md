@@ -52,7 +52,7 @@ entities:
   - sensor.yure_fyi_any_prefecture
 ```
 
-The card shows the latest state of each configured sensor, not an earthquake history. Its entity list must be updated if the monitored sensors change.
+The card highlights the most recent matching earthquake and shows the latest state of each configured sensor; different selections may refer to different earthquakes. It is not an earthquake history. Its entity list must be updated if the monitored sensors change. Open `card-preview.html` in a browser to see light and dark examples with sample data.
 
 ### Automation example
 

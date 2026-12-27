@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Yure FYI card preview</title>
+  <style>
+    body { margin:0; padding:24px; background:#e9ebe5; font:14px Roboto, Arial, sans-serif; }
+    main { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:center; gap:20px; }
+    section { width:100%; max-width:440px; }
+    p { margin:0 0 8px; color:#626d62; }
+    .light { --ha-card-background:#fcfbf7; --primary-text-color:#2c342e; --secondary-text-color:#727c70;
+      --divider-color:#d6d9ce; --secondary-background-color:#eaf0e9; }
+    .dark { --ha-card-background:#1c211e; --primary-text-color:#e4e9e3; --secondary-text-color:#a6b0a5;
+      --divider-color:#3a443c; --secondary-background-color:#28352e; }
+  </style>
+  <script src="www/yure-fyi-card.js" defer></script>
+</head>
+<body>
+  <main>
+    <section class="light"><p>Light theme · sample data</p><yure-fyi-card id="light"></yure-fyi-card></section>
+    <section class="dark"><p>Dark theme · sample data and unavailable sensor</p><yure-fyi-card id="dark"></yure-fyi-card></section>
+  </main>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const states = {
+        "sensor.tokyo": {
+          state: "2026-01-02T08:42:00+09:00",
+          attributes: { friendly_name: "Tokyo", observed_shindo: "5", max_shindo: "5", magnitude: 4.8, epicenter: "Tokyo Bay" }
+        },
+        "sensor.osaka": {
+          state: "2025-12-30T14:18:00+09:00",
+          attributes: { friendly_name: "Osaka", observed_shindo: "2", max_shindo: "3", magnitude: 3.1, epicenter: "Osaka Bay" }
+        },
+        "sensor.any": {
+          state: "2026-01-02T08:42:00+09:00",
+          attributes: { friendly_name: "Any prefecture", max_shindo: "5", magnitude: 4.8, epicenter: "Tokyo Bay" }
+        },
+        "sensor.offline": { state: "unavailable", attributes: { friendly_name: "Hokkaido" } }
+      };
+      for (const [id, entities] of [
+        ["light", ["sensor.tokyo", "sensor.osaka", "sensor.any"]],
+        ["dark", ["sensor.tokyo", "sensor.osaka", "sensor.offline"]],
+      ]) {
+        const card = document.getElementById(id);
+        card.setConfig({ entities });
+        card.hass = { locale: { language: "en-US" }, states };
+      }
+    });
+  </script>
+</body>
+</html>

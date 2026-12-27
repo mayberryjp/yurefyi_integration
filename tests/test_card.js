@@ -7,31 +7,53 @@ const path = require("node:path");
 class Element {
   constructor() {
     this.children = [];
-    this.style = {};
+    this.attributes = {};
     this.textContent = "";
+    this.className = "";
   }
-  append(child) { this.children.push(child); }
+  append(...children) { this.children.push(...children); }
   replaceChildren(...children) { this.children = children; }
+  setAttribute(name, value) { this.attributes[name] = value; }
+  attachShadow() { this.shadowRoot = new Element(); return this.shadowRoot; }
 }
 
 const registry = {};
 const context = {
   HTMLElement: Element,
-  document: { createElement: () => new Element() },
+  document: {
+    createElement: () => new Element(),
+    createElementNS: () => new Element(),
+  },
   customElements: { define: (name, value) => { registry[name] = value; } },
   window: {},
 };
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "www", "yure-fyi-card.js"), "utf8"), context);
 
+function find(element, className) {
+  if (element.className.split(" ").includes(className)) return element;
+  for (const child of element.children) {
+    const result = find(child, className);
+    if (result) return result;
+  }
+}
+
+function all(element, className) {
+  return [
+    ...(element.className.split(" ").includes(className) ? [element] : []),
+    ...element.children.flatMap((child) => all(child, className)),
+  ];
+}
+
 test("validates the card configuration", () => {
   const card = new registry["yure-fyi-card"]();
+  assert.equal(card.getCardSize(), 4);
   assert.throws(() => card.setConfig({ entities: [] }), /at least one/);
   assert.throws(() => card.setConfig({ entities: ["light.foo"] }), /sensor/);
 });
 
-test("renders local shindo safely and distinguishes unavailable", () => {
+test("shows the latest sensor without merging separate earthquakes", () => {
   const card = new registry["yure-fyi-card"]();
-  card.setConfig({ entities: ["sensor.tokyo", "sensor.offline"] });
+  card.setConfig({ entities: ["sensor.tokyo", "sensor.osaka"], title: "My earthquakes" });
   card.hass = {
     locale: { language: "en" },
     states: {
@@ -39,14 +61,62 @@ test("renders local shindo safely and distinguishes unavailable", () => {
         state: "2026-01-01T00:00:00Z",
         attributes: { friendly_name: "Tokyo", observed_shindo: "5", max_shindo: "6", magnitude: 5, epicenter: "<b>Bay</b>" },
       },
-      "sensor.offline": { state: "unavailable", attributes: {} },
+      "sensor.osaka": {
+        state: "2026-01-02T00:00:00Z",
+        attributes: { friendly_name: "Osaka", max_shindo: "3", magnitude: 2.5, epicenter: "Osaka Bay" },
+      },
     },
   };
-  assert.equal(card.children[0].header, "Yure FYI");
-  assert.equal(context.window.customCards[0].type, "yure-fyi-card");
+  assert.equal(find(card.shadowRoot, "title").textContent, "My earthquakes");
+  assert.equal(find(card.shadowRoot, "place").textContent, "Osaka Bay");
+  assert.equal(find(card.shadowRoot, "intensity").attributes["aria-label"], "Maximum shindo: 3");
+  const rows = all(card.shadowRoot, "row");
+  assert.equal(rows.length, 2);
+  assert.match(find(rows[0], "row-detail").textContent, /<b>Bay<\/b>/);
+  assert.equal(find(rows[0], "badge").attributes["aria-label"], "Observed shindo: 5");
+  assert.equal(find(rows[1], "badge").attributes["aria-label"], "Maximum shindo: 3");
   assert.equal(context.window.customCards[0].name, "Yure FYI");
-  const sections = card.children[0].children[0].children;
-  assert.match(sections[0].children[1].textContent, /Observed shindo 5(?: ·|$)/);
-  assert.match(sections[0].children[1].textContent, /<b>Bay<\/b>/);
-  assert.match(sections[1].children[1].textContent, /Unavailable/);
+});
+
+test("keeps an invalid timestamp visible without making it the latest event", () => {
+  const card = new registry["yure-fyi-card"]();
+  card.setConfig({ entities: ["sensor.invalid", "sensor.valid"] });
+  card.hass = {
+    states: {
+      "sensor.invalid": { state: "not-a-date", attributes: { epicenter: "Unknown time" } },
+      "sensor.valid": { state: "2026-01-01T00:00:00Z", attributes: { epicenter: "Known time" } },
+    },
+  };
+  assert.equal(find(card.shadowRoot, "place").textContent, "Known time");
+  assert.match(find(all(card.shadowRoot, "row")[0], "row-detail").textContent, /not-a-date/);
+  assert.equal(find(all(card.shadowRoot, "row")[0], "badge").attributes["aria-label"], "Maximum shindo: —");
+});
+
+test("distinguishes missing, unavailable and unknown sensors and updates", () => {
+  const card = new registry["yure-fyi-card"]();
+  card.setConfig({ entities: ["sensor.missing", "sensor.offline", "sensor.empty"] });
+  card.hass = {
+    states: {
+      "sensor.offline": { state: "unavailable", attributes: {} },
+      "sensor.empty": { state: "unknown", attributes: {} },
+    },
+  };
+  let rows = all(card.shadowRoot, "row");
+  assert.match(find(card.shadowRoot, "empty-feature").textContent, /No dated earthquake/);
+  assert.match(find(rows[0], "row-detail").textContent, /Entity not found/);
+  assert.match(find(rows[1], "row-detail").textContent, /Unavailable/);
+  assert.match(find(rows[2], "row-detail").textContent, /No matching earthquake/);
+
+  card.hass = {
+    states: {
+      "sensor.offline": {
+        state: "2026-01-01T00:00:00Z",
+        attributes: { max_shindo: "0", magnitude: 0, epicenter: "Test" },
+      },
+    },
+  };
+  rows = all(card.shadowRoot, "row");
+  assert.equal(find(card.shadowRoot, "place").textContent, "Test");
+  assert.equal(find(rows[1], "row-magnitude").textContent, "M 0");
+  assert.equal(find(rows[1], "badge").attributes["aria-label"], "Maximum shindo: 0");
 });
