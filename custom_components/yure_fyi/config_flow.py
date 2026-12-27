@@ -13,10 +13,11 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import ApiClient
 from .const import (
-    CONF_ANY_PREFECTURE, CONF_API_URL, CONF_LARGE, CONF_PREFECTURES,
-    CONF_THRESHOLD, DOMAIN, PREFECTURES, SHINDO,
+    CONF_ANY_PREFECTURE, CONF_API_URL, CONF_LARGE, CONF_POLL_INTERVAL,
+    CONF_PREFECTURES, CONF_THRESHOLD, DEFAULT_POLL_INTERVAL, DEFAULT_THRESHOLD,
+    DOMAIN, MAX_POLL_INTERVAL, MIN_POLL_INTERVAL, PREFECTURES, SHINDO,
 )
-from .model import InvalidData
+from .model import InvalidData, grouped_shindo
 
 
 def selection_schema(defaults: dict[str, Any]) -> dict:
@@ -30,8 +31,11 @@ def selection_schema(defaults: dict[str, Any]) -> dict:
         ),
         vol.Required(CONF_ANY_PREFECTURE, default=defaults.get(CONF_ANY_PREFECTURE, True)): bool,
         vol.Required(CONF_LARGE, default=defaults.get(CONF_LARGE, False)): bool,
-        vol.Required(CONF_THRESHOLD, default=defaults.get(CONF_THRESHOLD, "5_lower")): selector.SelectSelector(
+        vol.Required(CONF_THRESHOLD, default=grouped_shindo(defaults.get(CONF_THRESHOLD, DEFAULT_THRESHOLD))): selector.SelectSelector(
             selector.SelectSelectorConfig(options=list(SHINDO), mode=selector.SelectSelectorMode.DROPDOWN)
+        ),
+        vol.Required(CONF_POLL_INTERVAL, default=defaults.get(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL)): vol.All(
+            int, vol.Range(min=MIN_POLL_INTERVAL, max=MAX_POLL_INTERVAL)
         ),
     }
 

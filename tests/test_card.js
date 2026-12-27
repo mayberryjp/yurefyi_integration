@@ -37,7 +37,7 @@ test("renders local shindo safely and distinguishes unavailable", () => {
     states: {
       "sensor.tokyo": {
         state: "2026-01-01T00:00:00Z",
-        attributes: { friendly_name: "Tokyo", observed_shindo: "5_lower", max_shindo: "6_upper", magnitude: 5, epicenter: "<b>Bay</b>" },
+        attributes: { friendly_name: "Tokyo", observed_shindo: "5", max_shindo: "6", magnitude: 5, epicenter: "<b>Bay</b>" },
       },
       "sensor.offline": { state: "unavailable", attributes: {} },
     },
@@ -46,7 +46,7 @@ test("renders local shindo safely and distinguishes unavailable", () => {
   assert.equal(context.window.customCards[0].type, "yure-fyi-card");
   assert.equal(context.window.customCards[0].name, "Yure FYI");
   const sections = card.children[0].children[0].children;
-  assert.match(sections[0].children[1].textContent, /Observed shindo 5-/);
+  assert.match(sections[0].children[1].textContent, /Observed shindo 5(?: ·|$)/);
   assert.match(sections[0].children[1].textContent, /<b>Bay<\/b>/);
   assert.match(sections[1].children[1].textContent, /Unavailable/);
 });

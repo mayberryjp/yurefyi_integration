@@ -6,8 +6,13 @@ CONF_PREFECTURES = "prefectures"
 CONF_ANY_PREFECTURE = "any_prefecture"
 CONF_LARGE = "large_earthquake"
 CONF_THRESHOLD = "large_threshold"
+CONF_POLL_INTERVAL = "poll_interval"
+DEFAULT_POLL_INTERVAL = 60
+MIN_POLL_INTERVAL = 60
+MAX_POLL_INTERVAL = 3600
+DEFAULT_THRESHOLD = "5"
 EVENT_EARTHQUAKE = "yure_fyi_earthquake"
-SHINDO = ("0", "1", "2", "3", "4", "5_lower", "5_upper", "6_lower", "6_upper", "7")
+SHINDO = ("0", "1", "2", "3", "4", "5", "6", "7")
 PREFECTURES = {
     "hokkaido": "Hokkaido", "aomori": "Aomori", "iwate": "Iwate",
     "miyagi": "Miyagi", "akita": "Akita", "yamagata": "Yamagata",

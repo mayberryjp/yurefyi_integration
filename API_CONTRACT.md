@@ -1,6 +1,6 @@
 # Yure FYI API contract, v1 (prototype)
 
-The integration requires the endpoints below under the configured base URL. Responses are UTF-8 JSON. This contract is proposed; no production service is included.
+The integration requires the endpoints below under the configured base URL. Responses are UTF-8 JSON. This contract is proposed; no API service is included in this repository.
 
 ## Earthquake record
 
@@ -12,14 +12,14 @@ The integration requires the endpoints below under the configured base URL. Resp
   "updated_at": "2026-12-27T06:45:00Z",
   "epicenter": "Tokyo Bay",
   "magnitude": 4.8,
-  "max_shindo": "5_lower",
-  "observed_prefectures": { "tokyo": "5_lower", "chiba": "4" }
+  "max_shindo": "5",
+  "observed_prefectures": { "tokyo": "5", "chiba": "4" }
 }
 ```
 
 All fields are required. `id` is a stable nonempty string, and `revision` is a positive integer increasing on every subsequent change for that ID, including cancellation. Times are ISO 8601 with an explicit UTC offset. `epicenter` is a string; `magnitude` is a finite number or null. `max_shindo` is the maximum observed nationwide intensity or null if none is known. Each `observed_prefectures` key is one of the lowercase codes in `custom_components/yure_fyi/const.py`; its value is the highest observed intensity in that prefecture. Missing keys mean no observation was reported. Observations cannot exceed the nationwide maximum.
 
-The ordered intensity values are `0`, `1`, `2`, `3`, `4`, `5_lower`, `5_upper`, `6_lower`, `6_upper`, `7`. They are strings, not decimal values.
+The ordered intensity values are `0`, `1`, `2`, `3`, `4`, `5`, `6`, `7`. They are strings, not decimal values. The source groups lower and upper intensities into `5` and `6`, so those distinctions cannot be recovered. For compatibility with older integration data, the client also accepts the previously specified `5_lower`, `5_upper`, `6_lower`, and `6_upper` values and groups them into `5` or `6`.
 
 ## `GET /v1/snapshot`
 

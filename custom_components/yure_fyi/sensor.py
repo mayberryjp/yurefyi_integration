@@ -6,7 +6,7 @@ from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import CONF_ANY_PREFECTURE, CONF_LARGE, CONF_PREFECTURES, CONF_THRESHOLD, DOMAIN, PREFECTURES
+from .const import CONF_ANY_PREFECTURE, CONF_LARGE, CONF_PREFECTURES, CONF_THRESHOLD, DEFAULT_THRESHOLD, DOMAIN, PREFECTURES
 from .model import latest
 
 
@@ -23,7 +23,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
     for existing in er.async_entries_for_config_entry(registry, entry.entry_id):
         if existing.domain == "sensor" and existing.platform == DOMAIN and existing.unique_id not in active_ids:
             registry.async_remove(existing.entity_id)
-    async_add_entities(YureFyiSensor(entry.runtime_data, entry.entry_id, selection, settings.get(CONF_THRESHOLD, "5_lower")) for selection in selections)
+    async_add_entities(YureFyiSensor(entry.runtime_data, entry.entry_id, selection, settings.get(CONF_THRESHOLD, DEFAULT_THRESHOLD)) for selection in selections)
 
 
 class YureFyiSensor(CoordinatorEntity, SensorEntity):

@@ -63,15 +63,19 @@ class MockApiTests(unittest.IsolatedAsyncioTestCase):
         record = {
             "id": "test", "revision": 1, "occurred_at": "2026-01-01T00:00:00Z",
             "updated_at": "2026-01-01T00:00:00Z", "epicenter": "Tokyo Bay",
-            "magnitude": 4.8, "max_shindo": "5_lower",
-            "observed_prefectures": {"tokyo": "5_lower"},
+            "magnitude": 4.8, "max_shindo": "5",
+            "observed_prefectures": {"tokyo": "5"},
         }
         async with self.session.post(f"{self.url}/mock/change", json={"type": "created", "earthquake": record}) as response:
             self.assertEqual(response.status, 201)
         changed, _ = await client.changes(cursor, etag)
         self.assertEqual(changed["changes"][0]["earthquake"], record)
         self.assertNotEqual(changed["next_cursor"], cursor)
+        severe = {**record, "id": "test-6", "max_shindo": "6", "observed_prefectures": {"tokyo": "6"}}
+        async with self.session.post(f"{self.url}/mock/change", json={"type": "created", "earthquake": severe}) as response:
+            self.assertEqual(response.status, 201)
         _, snapshot = await client.snapshot()
         self.assertEqual(snapshot["test"], record)
+        self.assertEqual(snapshot["test-6"], severe)
         with self.assertRaises(ApiError):
             await client.changes("expired:0", None)

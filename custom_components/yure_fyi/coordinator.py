@@ -9,7 +9,10 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import ApiClient, ApiError
-from .const import CONF_ANY_PREFECTURE, CONF_LARGE, CONF_PREFECTURES, CONF_THRESHOLD, DOMAIN, EVENT_EARTHQUAKE
+from .const import (
+    CONF_ANY_PREFECTURE, CONF_LARGE, CONF_POLL_INTERVAL, CONF_PREFECTURES,
+    CONF_THRESHOLD, DEFAULT_POLL_INTERVAL, DEFAULT_THRESHOLD, DOMAIN, EVENT_EARTHQUAKE,
+)
 from .model import InvalidData, apply_changes, matches, validate_earthquake
 
 _LOGGER = logging.getLogger(__name__)
@@ -17,7 +20,8 @@ _LOGGER = logging.getLogger(__name__)
 
 class YureFyiCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
     def __init__(self, hass, entry, client: ApiClient) -> None:
-        super().__init__(hass, _LOGGER, config_entry=entry, name=DOMAIN, update_interval=timedelta(seconds=60))
+        interval = entry.options.get(CONF_POLL_INTERVAL, entry.data.get(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL))
+        super().__init__(hass, _LOGGER, config_entry=entry, name=DOMAIN, update_interval=timedelta(seconds=interval))
         self.entry = entry
         self.client = client
         self.store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
@@ -80,7 +84,7 @@ class YureFyiCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
                     selections.append("any")
                 if settings.get(CONF_LARGE, False):
                     selections.append("large")
-                threshold = settings.get(CONF_THRESHOLD, "5_lower")
+                threshold = settings.get(CONF_THRESHOLD, DEFAULT_THRESHOLD)
                 matched = [selection for selection in selections if matches(quake, selection, threshold)]
                 if matched:
                     self.hass.bus.async_fire(EVENT_EARTHQUAKE, {

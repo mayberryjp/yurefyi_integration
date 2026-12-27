@@ -9,7 +9,8 @@
           "prefectures": "Observed prefectures",
           "any_prefecture": "Any prefecture",
           "large_earthquake": "Any large earthquake",
-          "large_threshold": "Large earthquake minimum shindo"
+          "large_threshold": "Large earthquake minimum shindo",
+          "poll_interval": "Polling interval (seconds)"
         }
       }
     },
@@ -30,7 +31,8 @@
           "prefectures": "Observed prefectures",
           "any_prefecture": "Any prefecture",
           "large_earthquake": "Any large earthquake",
-          "large_threshold": "Large earthquake minimum shindo"
+          "large_threshold": "Large earthquake minimum shindo",
+          "poll_interval": "Polling interval (seconds)"
         }
       }
     },

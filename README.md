@@ -1,20 +1,24 @@
 # Yure FYI
 
-A prototype Home Assistant custom integration and dashboard card for earthquakes observed in Japan. The real API does not exist yet: it must implement [API_CONTRACT.md](API_CONTRACT.md). A local mock is included for development.
+A prototype Home Assistant custom integration and dashboard card for earthquakes observed in Japan. It requires a separate API implementing [API_CONTRACT.md](API_CONTRACT.md); no API service is included in this repository. A local mock is included for development.
 
-**Not an earthquake early-warning or safety system.** The integration polls once per minute, depends on the network and API, and can miss or delay data.
+**Not an earthquake early-warning or safety system.** The integration polls at a configurable interval (60 seconds by default), depends on the network and API, and can miss or delay data.
 
 ## What it provides
 
 - Select any of the 47 prefectures. A prefecture matches only when the API reports an observation there.
-- Optional nationwide sensors for any observed prefecture and for earthquakes whose nationwide maximum observed shindo meets a threshold (default 5-lower).
+- Optional nationwide sensors for any observed prefecture and for earthquakes whose nationwide maximum observed shindo meets a threshold (default 5).
 - A timestamp sensor for the latest matching earthquake, with magnitude, epicenter, local shindo, nationwide maximum and event ID as attributes.
 - A `yure_fyi_earthquake` Home Assistant event for each matching change after the initial snapshot. Its `change_type` is `created`, `updated`, or `cancelled`; `matched` lists selected prefecture codes and/or `any` and `large`; `earthquake` contains the API record. A change matching several selections produces one bus event, not one per selection. An update that newly qualifies also emits an `updated` event. Cancellations are matched using their supplied final record.
 - A custom card showing the latest selected sensor states.
 
+Intensity values `5` and `6` group their lower and upper levels because the fetcher does not preserve that distinction. Existing `5_lower` and `5_upper` thresholds both become `5`, and `6_lower` and `6_upper` become `6`; upper thresholds may therefore match more events than before. Previously saved detailed intensities are grouped in the same way.
+
 The integration loads its first snapshot without firing historical events. Progress and the earthquake records are persisted in Home Assistant storage; a restart resumes from the cursor. A change is saved before its event is fired: a crash in between can lose that automation event. Events during Home Assistant startup may also be missed by automations that are not listening yet. This is not a guaranteed-delivery alert system.
 
 The API must retain the change log long enough to cover downtime. On cursor expiry, polling fails visibly and sensors become unavailable; remove and re-add the integration to take a new baseline, understanding that missed events are not replayed. Removing the integration deletes its stored cursor. The service's snapshot determines how much historical data sensors can show. Earthquake records are retained locally and may grow over time.
+
+An adapter that samples the fetcher database can miss intermediate changes and cannot report cancellations that the fetcher does not record. Check the API service's limitations before relying on its change feed.
 
 ## Install
 
@@ -24,7 +28,7 @@ The API must retain the change log long enough to cover downtime. On cursor expi
 2. Add `https://github.com/mayberryjp/yurefyi_integration` with the type **Integration**.
 3. Find **Yure FYI** in HACS and download it, then restart Home Assistant.
 4. In **Settings → Devices & services → Add integration**, select **Yure FYI**. Enter the base URL of a service implementing the API contract and select prefectures and/or aggregates.
-5. Use **Configure** on the integration to change selections. Deselected entities are removed from the entity registry; selecting them again creates them again.
+5. Use **Configure** on the integration to change selections or the polling interval (60–3,600 seconds). Deselected entities are removed from the entity registry; selecting them again creates them again.
 
 This is a custom repository, not a default HACS listing. HACS installs from the default branch when there are no releases. Home Assistant 2026.3 or later displays the included integration icon. Installing the integration with HACS does not automatically install the card below.
 
@@ -74,7 +78,7 @@ Requires Node.js. Start `node mock-api\server.js`. The mock listens on `127.0.0.
 With PowerShell, add a test change:
 
 ```powershell
-$body = @{ type = 'created'; earthquake = @{ id = 'test-1'; revision = 1; occurred_at = '2026-01-01T00:00:00Z'; updated_at = '2026-01-01T00:00:00Z'; epicenter = 'Tokyo Bay'; magnitude = 4.8; max_shindo = '5_lower'; observed_prefectures = @{ tokyo = '5_lower'; chiba = '4' } } } | ConvertTo-Json -Depth 5;
+$body = @{ type = 'created'; earthquake = @{ id = 'test-1'; revision = 1; occurred_at = '2026-01-01T00:00:00Z'; updated_at = '2026-01-01T00:00:00Z'; epicenter = 'Tokyo Bay'; magnitude = 4.8; max_shindo = '5'; observed_prefectures = @{ tokyo = '5'; chiba = '4' } } } | ConvertTo-Json -Depth 5;
 Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:8099/mock/change' -ContentType 'application/json' -Body $body;
 ```
 
@@ -82,4 +86,4 @@ Changes sent before setup appear in the baseline but do not fire automation even
 
 ## Development
 
-Run `python -m unittest discover -s tests` and `node --test tests\test_card.js`. The Python tests require `aiohttp` and use minimal Home Assistant doubles; they do not replace testing inside an actual Home Assistant installation.
+Run `python -m unittest discover -s tests` and `node --test tests\test_card.js`. The Python tests require `aiohttp` and `voluptuous` and use minimal Home Assistant doubles; they do not replace testing inside an actual Home Assistant installation.

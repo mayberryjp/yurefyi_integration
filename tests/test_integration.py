@@ -1,10 +1,13 @@
 """Focused tests runnable without installing Home Assistant."""
 
 from copy import deepcopy
+from datetime import timedelta
 from pathlib import Path
 import sys
 import types
 import unittest
+
+import voluptuous as vol
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "custom_components.yure_fyi"
@@ -17,6 +20,10 @@ storage = types.ModuleType("homeassistant.helpers.storage")
 updates = types.ModuleType("homeassistant.helpers.update_coordinator")
 homeassistant = types.ModuleType("homeassistant")
 helpers = types.ModuleType("homeassistant.helpers")
+config_entries = types.ModuleType("homeassistant.config_entries")
+core = types.ModuleType("homeassistant.core")
+selector = types.ModuleType("homeassistant.helpers.selector")
+aiohttp_client = types.ModuleType("homeassistant.helpers.aiohttp_client")
 homeassistant.__path__ = []
 helpers.__path__ = []
 sys.modules.update({
@@ -24,6 +31,10 @@ sys.modules.update({
     "homeassistant.helpers": helpers,
     "homeassistant.helpers.storage": storage,
     "homeassistant.helpers.update_coordinator": updates,
+    "homeassistant.config_entries": config_entries,
+    "homeassistant.core": core,
+    "homeassistant.helpers.selector": selector,
+    "homeassistant.helpers.aiohttp_client": aiohttp_client,
 })
 
 
@@ -44,6 +55,7 @@ class DataUpdateCoordinator:
 
     def __init__(self, hass, logger, **kwargs):
         self.hass = hass
+        self.update_interval = kwargs["update_interval"]
 
 
 class UpdateFailed(Exception):
@@ -54,7 +66,23 @@ storage.Store = Store
 updates.DataUpdateCoordinator = DataUpdateCoordinator
 updates.UpdateFailed = UpdateFailed
 
+
+class ConfigFlow:
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__()
+
+
+config_entries.ConfigFlow = ConfigFlow
+config_entries.OptionsFlowWithReload = type("OptionsFlowWithReload", (), {})
+core.callback = lambda func: func
+selector.SelectSelector = lambda config: lambda value: value
+selector.SelectSelectorConfig = lambda **kwargs: kwargs
+selector.SelectOptionDict = lambda **kwargs: kwargs
+selector.SelectSelectorMode = types.SimpleNamespace(DROPDOWN="dropdown")
+aiohttp_client.async_get_clientsession = lambda hass: None
+
 from custom_components.yure_fyi.api import ApiClient, ApiError
+from custom_components.yure_fyi.config_flow import selection_schema
 from custom_components.yure_fyi.coordinator import YureFyiCoordinator
 from custom_components.yure_fyi.model import InvalidData, apply_changes, latest, matches, validate_earthquake
 
@@ -63,8 +91,8 @@ def quake(id="q1", revision=1, **overrides):
     result = {
         "id": id, "revision": revision, "occurred_at": "2026-01-01T00:00:00Z",
         "updated_at": "2026-01-01T00:00:00Z", "epicenter": "Tokyo Bay",
-        "magnitude": 4.8, "max_shindo": "5_lower",
-        "observed_prefectures": {"tokyo": "5_lower", "chiba": "4"},
+        "magnitude": 4.8, "max_shindo": "5",
+        "observed_prefectures": {"tokyo": "5", "chiba": "4"},
     }
     result.update(overrides)
     return result
@@ -73,19 +101,34 @@ def quake(id="q1", revision=1, **overrides):
 class ModelTests(unittest.TestCase):
     def test_prefecture_and_ordered_shindo(self):
         q = validate_earthquake(quake())
-        self.assertTrue(matches(q, "tokyo", "5_upper"))
+        self.assertTrue(matches(q, "tokyo", "6"))
         self.assertFalse(matches(q, "osaka", "0"))
         self.assertTrue(matches(q, "any", "0"))
-        self.assertFalse(matches(q, "large", "5_upper"))
-        self.assertTrue(matches(q, "large", "5_lower"))
+        self.assertFalse(matches(q, "large", "6"))
+        self.assertTrue(matches(q, "large", "5"))
+
+    def test_grouped_intensities_and_legacy_values(self):
+        for value in ("5", "6"):
+            record = validate_earthquake(quake(max_shindo=value, observed_prefectures={"tokyo": value}))
+            self.assertEqual(record["max_shindo"], value)
+            self.assertEqual(record["observed_prefectures"]["tokyo"], value)
+            self.assertTrue(matches(record, "large", value))
+        original = quake(max_shindo="6_upper", observed_prefectures={"tokyo": "5_lower", "chiba": "6_upper"})
+        record = validate_earthquake(original)
+        self.assertEqual(record["max_shindo"], "6")
+        self.assertEqual(record["observed_prefectures"], {"tokyo": "5", "chiba": "6"})
+        self.assertEqual(original["observed_prefectures"]["tokyo"], "5_lower")
+        self.assertTrue(matches(record, "large", "6_upper"))
+        with self.assertRaises(InvalidData):
+            validate_earthquake(quake(max_shindo="5", observed_prefectures={"tokyo": "6"}))
 
     def test_latest_uses_actual_time_and_cancellation(self):
         later = quake("later", occurred_at="2026-01-01T01:00:00+09:00")
         earlier = quake("earlier", occurred_at="2025-12-31T23:30:00Z")
         data, _ = apply_changes({}, [{"type": "created", "earthquake": q} for q in (later, earlier)])
-        self.assertEqual(latest(data, "tokyo", "5_lower")["id"], "earlier")
+        self.assertEqual(latest(data, "tokyo", "5")["id"], "earlier")
         data, _ = apply_changes(data, [{"type": "cancelled", "earthquake": quake("earlier", 2, occurred_at=earlier["occurred_at"])}])
-        self.assertEqual(latest(data, "tokyo", "5_lower")["id"], "later")
+        self.assertEqual(latest(data, "tokyo", "5")["id"], "later")
 
     def test_invalid_or_duplicate_revision_fails_without_mutating_input(self):
         original = {"q1": quake()}
@@ -127,8 +170,23 @@ class FakeClient:
 class CoordinatorTests(unittest.IsolatedAsyncioTestCase):
     def make_coordinator(self, pages):
         hass = types.SimpleNamespace(bus=FakeBus())
-        entry = types.SimpleNamespace(entry_id="entry", data={"prefectures": ["tokyo"], "any_prefecture": False, "large_earthquake": True, "large_threshold": "5_upper"}, options={})
+        entry = types.SimpleNamespace(entry_id="entry", data={"prefectures": ["tokyo"], "any_prefecture": False, "large_earthquake": True, "large_threshold": "6"}, options={})
         return YureFyiCoordinator(hass, entry, FakeClient(pages))
+
+    async def test_poll_interval_defaults_and_options_override(self):
+        coordinator = self.make_coordinator([])
+        self.assertEqual(coordinator.update_interval, timedelta(seconds=60))
+        coordinator.entry.data["poll_interval"] = 120
+        self.assertEqual(YureFyiCoordinator(coordinator.hass, coordinator.entry, coordinator.client).update_interval, timedelta(seconds=120))
+        coordinator.entry.options["poll_interval"] = 3600
+        self.assertEqual(YureFyiCoordinator(coordinator.hass, coordinator.entry, coordinator.client).update_interval, timedelta(seconds=3600))
+
+    async def test_loads_previously_saved_detailed_intensities(self):
+        coordinator = self.make_coordinator([])
+        coordinator.store.saved = {"cursor": "1", "earthquakes": {"q1": quake(max_shindo="5_upper", observed_prefectures={"tokyo": "5_lower"})}}
+        await coordinator._async_setup()
+        self.assertEqual(coordinator.quakes["q1"]["max_shindo"], "5")
+        self.assertEqual(coordinator.quakes["q1"]["observed_prefectures"]["tokyo"], "5")
 
     async def test_baseline_pagination_and_conditional_poll(self):
         page1 = {"changes": [{"type": "created", "earthquake": quake()}], "next_cursor": "1", "has_more": True}
@@ -158,10 +216,23 @@ class CoordinatorTests(unittest.IsolatedAsyncioTestCase):
     async def test_options_override_initial_selection(self):
         page = {"changes": [{"type": "created", "earthquake": quake()}], "next_cursor": "1", "has_more": False}
         coordinator = self.make_coordinator([(page, None)])
-        coordinator.entry.options = {"prefectures": ["chiba"], "any_prefecture": True, "large_earthquake": True, "large_threshold": "5_lower"}
+        coordinator.entry.options = {"prefectures": ["chiba"], "any_prefecture": True, "large_earthquake": True, "large_threshold": "5_upper"}
         await coordinator._async_update_data()
         await coordinator._async_update_data()
         self.assertEqual(coordinator.hass.bus.events[0][1]["matched"], ["chiba", "any", "large"])
+
+
+class ConfigurationTests(unittest.TestCase):
+    def test_poll_interval_bounds_and_legacy_threshold_defaults(self):
+        schema = vol.Schema(selection_schema({"large_threshold": "5_upper"}))
+        defaults = schema({})
+        self.assertEqual(defaults["large_threshold"], "5")
+        self.assertEqual(defaults["poll_interval"], 60)
+        for interval in (60, 3600):
+            self.assertEqual(schema({"poll_interval": interval})["poll_interval"], interval)
+        for interval in (59, 3601, 60.5):
+            with self.assertRaises(vol.Invalid):
+                schema({"poll_interval": interval})
 
 
 class Response:

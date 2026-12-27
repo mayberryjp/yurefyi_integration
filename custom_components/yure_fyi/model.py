@@ -11,6 +11,13 @@ class InvalidData(ValueError):
     """The API returned data that does not match the contract."""
 
 
+def grouped_shindo(value: str) -> str:
+    return {
+        "5_lower": "5", "5_upper": "5",
+        "6_lower": "6", "6_upper": "6",
+    }.get(value, value)
+
+
 def validate_earthquake(value: Any) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise InvalidData("Earthquake must be an object")
@@ -34,16 +41,24 @@ def validate_earthquake(value: Any) -> dict[str, Any]:
     if magnitude is not None and (isinstance(magnitude, bool) or not isinstance(magnitude, (int, float)) or not isfinite(magnitude)):
         raise InvalidData("Invalid magnitude")
     maximum = quake.get("max_shindo")
+    if isinstance(maximum, str):
+        maximum = grouped_shindo(maximum)
     if maximum is not None and maximum not in SHINDO:
         raise InvalidData("Invalid maximum shindo")
+    quake["max_shindo"] = maximum
     observed = quake.get("observed_prefectures")
     if not isinstance(observed, dict):
         raise InvalidData("Invalid observed prefectures")
+    normalized_observed = {}
     for prefecture, intensity in observed.items():
+        if isinstance(intensity, str):
+            intensity = grouped_shindo(intensity)
         if prefecture not in PREFECTURES or intensity not in SHINDO:
             raise InvalidData("Invalid prefecture observation")
         if maximum is None or SHINDO.index(intensity) > SHINDO.index(maximum):
             raise InvalidData("Observation exceeds maximum shindo")
+        normalized_observed[prefecture] = intensity
+    quake["observed_prefectures"] = normalized_observed
     return quake
 
 
@@ -53,7 +68,7 @@ def matches(quake: dict[str, Any], selection: str, threshold: str) -> bool:
         return bool(observations)
     if selection == "large":
         maximum = quake["max_shindo"]
-        return maximum is not None and SHINDO.index(maximum) >= SHINDO.index(threshold)
+        return maximum is not None and SHINDO.index(maximum) >= SHINDO.index(grouped_shindo(threshold))
     return selection in observations
 
 

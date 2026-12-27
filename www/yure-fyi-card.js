@@ -44,7 +44,7 @@ class YureFyiCard extends HTMLElement {
         const date = new Date(state.state);
         const when = Number.isNaN(date.getTime()) ? state.state : date.toLocaleString(this._hass.locale?.language);
         details.textContent = [
-          shindo == null ? null : `${local == null ? "Maximum" : "Observed"} shindo ${String(shindo).replace("_lower", "-").replace("_upper", "+")}`,
+          shindo == null ? null : `${local == null ? "Maximum" : "Observed"} shindo ${shindo}`,
           attrs.magnitude == null ? null : `M ${attrs.magnitude}`,
           attrs.epicenter || null,
           when,
