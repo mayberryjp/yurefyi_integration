@@ -1,6 +1,6 @@
 # Yure FYI
 
-A prototype Home Assistant custom integration and dashboard card for earthquakes observed in Japan. It connects to `http://api.yure.fyi`, which must implement [API_CONTRACT.md](API_CONTRACT.md); no API service is included in this repository. A local mock is included for client development.
+A prototype Home Assistant custom integration for earthquakes observed in Japan. It connects to `http://api.yure.fyi`, which must implement [API_CONTRACT.md](API_CONTRACT.md); no API service is included in this repository. A local mock is included for client development.
 
 **Not an earthquake early-warning or safety system.** The integration polls at a configurable interval (60 seconds by default), depends on the network and API, and can miss or delay data.
 
@@ -11,7 +11,7 @@ A prototype Home Assistant custom integration and dashboard card for earthquakes
 - New setups default to **Any prefecture** unchecked and **Any large earthquake** checked. Existing saved selections are preserved.
 - A timestamp sensor for the latest matching earthquake, with magnitude, epicenter, local shindo, nationwide maximum and event ID as attributes.
 - A `yure_fyi_earthquake` Home Assistant event for each matching change after the initial snapshot. Its `change_type` is `created`, `updated`, or `cancelled`; `matched` lists selected prefecture codes and/or `any` and `large`; `earthquake` contains the API record. A change matching several selections produces one bus event, not one per selection. An update that newly qualifies also emits an `updated` event. Cancellations are matched using their supplied final record.
-- A custom card showing the latest selected sensor states.
+- A separate [dashboard card](https://github.com/mayberryjp/yurefyi_card) showing the latest selected sensor states.
 
 Intensity values `5` and `6` group their lower and upper levels because the fetcher does not preserve that distinction. Existing `5_lower` and `5_upper` thresholds both become `5`, and `6_lower` and `6_upper` become `6`; upper thresholds may therefore match more events than before. Previously saved detailed intensities are grouped in the same way.
 
@@ -43,17 +43,10 @@ The rename changes the integration domain, sensor IDs, event type, and dashboard
 
 ### Card
 
-Copy `www/yure-fyi-card.js` to the Home Assistant configuration directory as `www/yure-fyi-card.js`, then add `/local/yure-fyi-card.js` as a dashboard resource of type **JavaScript module**. Add a manual dashboard card using your actual entity IDs:
-
-```yaml
-type: custom:yure-fyi-card
-title: Latest earthquakes
-entities:
-  - sensor.yure_fyi_tokyo
-  - sensor.yure_fyi_any_prefecture
-```
-
-The card highlights the most recent matching earthquake and shows the latest state of each configured sensor; different selections may refer to different earthquakes. It links to the Yure FYI atlas and, when an event has a 14-digit JMA ID, to that earthquake's page. An event may not be present in the website's archive. The card is not an earthquake history. Its entity list must be updated if the monitored sensors change. Open `card-preview.html` in a browser to see light and dark examples with sample data.
+The dashboard card is maintained in [yurefyi_card](https://github.com/mayberryjp/yurefyi_card).
+Add that repository to HACS separately with the type **Dashboard**, download
+**Yure FYI card**, and follow its installation and configuration instructions.
+It is not included in this integration's download.
 
 ### Automation example
 
@@ -87,4 +80,4 @@ The mock keeps everything in memory. Restarting it expires existing cursors, so 
 
 ## Development
 
-Run `python -m unittest discover -s tests` and `node --test tests\test_card.js`. The Python tests require `aiohttp` and `voluptuous` and use minimal Home Assistant doubles; they do not replace testing inside an actual Home Assistant installation.
+Run `python -m unittest discover -s tests`. The Python tests require `aiohttp` and `voluptuous` and use minimal Home Assistant doubles; they do not replace testing inside an actual Home Assistant installation.
