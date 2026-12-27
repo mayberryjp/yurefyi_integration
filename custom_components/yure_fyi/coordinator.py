@@ -80,9 +80,9 @@ class YureFyiCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             settings.update(self.entry.options)
             for change_type, quake in events:
                 selections = list(settings.get(CONF_PREFECTURES, []))
-                if settings.get(CONF_ANY_PREFECTURE, True):
+                if settings.get(CONF_ANY_PREFECTURE, False):
                     selections.append("any")
-                if settings.get(CONF_LARGE, False):
+                if settings.get(CONF_LARGE, True):
                     selections.append("large")
                 threshold = settings.get(CONF_THRESHOLD, DEFAULT_THRESHOLD)
                 matched = [selection for selection in selections if matches(quake, selection, threshold)]

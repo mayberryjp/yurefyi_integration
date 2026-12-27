@@ -8,6 +8,7 @@ A prototype Home Assistant custom integration and dashboard card for earthquakes
 
 - Select any of the 47 prefectures. A prefecture matches only when the API reports an observation there.
 - Optional nationwide sensors for any observed prefecture and for earthquakes whose nationwide maximum observed shindo meets a threshold (default 5).
+- New setups default to **Any prefecture** unchecked and **Any large earthquake** checked. Existing saved selections are preserved.
 - A timestamp sensor for the latest matching earthquake, with magnitude, epicenter, local shindo, nationwide maximum and event ID as attributes.
 - A `yure_fyi_earthquake` Home Assistant event for each matching change after the initial snapshot. Its `change_type` is `created`, `updated`, or `cancelled`; `matched` lists selected prefecture codes and/or `any` and `large`; `earthquake` contains the API record. A change matching several selections produces one bus event, not one per selection. An update that newly qualifies also emits an `updated` event. Cancellations are matched using their supplied final record.
 - A custom card showing the latest selected sensor states.

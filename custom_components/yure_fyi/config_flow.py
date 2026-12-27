@@ -27,8 +27,8 @@ def selection_schema(defaults: dict[str, Any]) -> dict:
                 mode=selector.SelectSelectorMode.DROPDOWN,
             )
         ),
-        vol.Required(CONF_ANY_PREFECTURE, default=defaults.get(CONF_ANY_PREFECTURE, True)): bool,
-        vol.Required(CONF_LARGE, default=defaults.get(CONF_LARGE, False)): bool,
+        vol.Required(CONF_ANY_PREFECTURE, default=defaults.get(CONF_ANY_PREFECTURE, False)): bool,
+        vol.Required(CONF_LARGE, default=defaults.get(CONF_LARGE, True)): bool,
         vol.Required(CONF_THRESHOLD, default=grouped_shindo(defaults.get(CONF_THRESHOLD, DEFAULT_THRESHOLD))): selector.SelectSelector(
             selector.SelectSelectorConfig(options=list(SHINDO), mode=selector.SelectSelectorMode.DROPDOWN)
         ),

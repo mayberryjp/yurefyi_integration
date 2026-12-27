@@ -228,6 +228,14 @@ class CoordinatorTests(unittest.IsolatedAsyncioTestCase):
 
 
 class ConfigurationTests(unittest.TestCase):
+    def test_aggregate_defaults_preserve_saved_selections(self):
+        defaults = vol.Schema(selection_schema({}))({})
+        self.assertFalse(defaults["any_prefecture"])
+        self.assertTrue(defaults["large_earthquake"])
+        saved = vol.Schema(selection_schema({"any_prefecture": True, "large_earthquake": False}))({})
+        self.assertTrue(saved["any_prefecture"])
+        self.assertFalse(saved["large_earthquake"])
+
     def test_poll_interval_bounds_and_legacy_threshold_defaults(self):
         schema = vol.Schema(selection_schema({"large_threshold": "5_upper"}))
         defaults = schema({})

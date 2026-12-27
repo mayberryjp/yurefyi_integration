@@ -14,9 +14,9 @@ async def async_setup_entry(hass, entry, async_add_entities):
     settings = dict(entry.data)
     settings.update(entry.options)
     selections = list(settings.get(CONF_PREFECTURES, []))
-    if settings.get(CONF_ANY_PREFECTURE, True):
+    if settings.get(CONF_ANY_PREFECTURE, False):
         selections.append("any")
-    if settings.get(CONF_LARGE, False):
+    if settings.get(CONF_LARGE, True):
         selections.append("large")
     registry = er.async_get(hass)
     active_ids = {f"{entry.entry_id}_{selection}" for selection in selections}
