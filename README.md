@@ -26,7 +26,7 @@ The API must retain the change log long enough to cover downtime. On cursor expi
 4. In **Settings → Devices & services → Add integration**, select **Yure FYI**. Enter the base URL of a service implementing the API contract and select prefectures and/or aggregates.
 5. Use **Configure** on the integration to change selections. Deselected entities are removed from the entity registry; selecting them again creates them again.
 
-This is a custom repository, not a default HACS listing. HACS installs from the default branch when there are no releases. The required brand icon must be added before applying for a default listing. Installing the integration with HACS does not automatically install the card below.
+This is a custom repository, not a default HACS listing. HACS installs from the default branch when there are no releases. Home Assistant 2026.3 or later displays the included integration icon. Installing the integration with HACS does not automatically install the card below.
 
 ### Manual installation
 
