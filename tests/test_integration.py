@@ -2,10 +2,12 @@
 
 from copy import deepcopy
 from datetime import timedelta
+import importlib.util
 from pathlib import Path
 import sys
 import types
 import unittest
+from unittest.mock import AsyncMock, patch
 
 import voluptuous as vol
 
@@ -22,6 +24,7 @@ homeassistant = types.ModuleType("homeassistant")
 helpers = types.ModuleType("homeassistant.helpers")
 config_entries = types.ModuleType("homeassistant.config_entries")
 core = types.ModuleType("homeassistant.core")
+ha_const = types.ModuleType("homeassistant.const")
 selector = types.ModuleType("homeassistant.helpers.selector")
 aiohttp_client = types.ModuleType("homeassistant.helpers.aiohttp_client")
 homeassistant.__path__ = []
@@ -33,6 +36,7 @@ sys.modules.update({
     "homeassistant.helpers.update_coordinator": updates,
     "homeassistant.config_entries": config_entries,
     "homeassistant.core": core,
+    "homeassistant.const": ha_const,
     "homeassistant.helpers.selector": selector,
     "homeassistant.helpers.aiohttp_client": aiohttp_client,
 })
@@ -75,6 +79,7 @@ class ConfigFlow:
 config_entries.ConfigFlow = ConfigFlow
 config_entries.OptionsFlowWithReload = type("OptionsFlowWithReload", (), {})
 core.callback = lambda func: func
+ha_const.Platform = types.SimpleNamespace(SENSOR="sensor")
 selector.SelectSelector = lambda config: lambda value: value
 selector.SelectSelectorConfig = lambda **kwargs: kwargs
 selector.SelectOptionDict = lambda **kwargs: kwargs
@@ -82,7 +87,7 @@ selector.SelectSelectorMode = types.SimpleNamespace(DROPDOWN="dropdown")
 aiohttp_client.async_get_clientsession = lambda hass: None
 
 from custom_components.yure_fyi.api import ApiClient, ApiError
-from custom_components.yure_fyi.config_flow import selection_schema
+from custom_components.yure_fyi.config_flow import YureFyiConfigFlow, selection_schema
 from custom_components.yure_fyi.coordinator import YureFyiCoordinator
 from custom_components.yure_fyi.model import InvalidData, apply_changes, latest, matches, validate_earthquake
 
@@ -233,6 +238,56 @@ class ConfigurationTests(unittest.TestCase):
         for interval in (59, 3601, 60.5):
             with self.assertRaises(vol.Invalid):
                 schema({"poll_interval": interval})
+
+
+class FixedEndpointTests(unittest.IsolatedAsyncioTestCase):
+    def make_flow(self, entries=()):
+        flow = YureFyiConfigFlow()
+        flow.hass = object()
+        flow._async_current_entries = lambda: entries
+        flow.async_show_form = lambda **kwargs: kwargs
+        flow.async_abort = lambda **kwargs: kwargs
+        flow.async_create_entry = lambda **kwargs: kwargs
+        return flow
+
+    async def test_setup_uses_fixed_endpoint_without_url_field(self):
+        flow = self.make_flow()
+        form = await flow.async_step_user()
+        self.assertNotIn("api_url", form["data_schema"]({}))
+        client = types.SimpleNamespace(snapshot=AsyncMock(return_value=("cursor", {})))
+        with patch("custom_components.yure_fyi.config_flow.ApiClient", return_value=client) as factory:
+            data = form["data_schema"]({})
+            result = await flow.async_step_user(data)
+        factory.assert_called_once_with(None, "http://api.yure.fyi")
+        client.snapshot.assert_awaited_once()
+        self.assertEqual(result["data"], data)
+
+    async def test_duplicate_and_connection_failure(self):
+        flow = self.make_flow((object(),))
+        self.assertEqual(await flow.async_step_user(), {"reason": "already_configured"})
+        flow = self.make_flow()
+        client = types.SimpleNamespace(snapshot=AsyncMock(side_effect=TimeoutError()))
+        with patch("custom_components.yure_fyi.config_flow.ApiClient", return_value=client):
+            result = await flow.async_step_user(vol.Schema(selection_schema({}))({}))
+        self.assertEqual(result["errors"], {"base": "cannot_connect"})
+
+    async def test_running_integration_uses_fixed_endpoint(self):
+        spec = importlib.util.spec_from_file_location(
+            PACKAGE, ROOT / "custom_components" / "yure_fyi" / "__init__.py"
+        )
+        self.assertIsNotNone(spec)
+        self.assertIsNotNone(spec.loader)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        coordinator = types.SimpleNamespace(async_config_entry_first_refresh=AsyncMock())
+        hass = types.SimpleNamespace(config_entries=types.SimpleNamespace(async_forward_entry_setups=AsyncMock()))
+        entry = types.SimpleNamespace(data={})
+        with patch.object(module, "ApiClient") as factory, patch.object(module, "YureFyiCoordinator", return_value=coordinator):
+            self.assertTrue(await module.async_setup_entry(hass, entry))
+        factory.assert_called_once_with(None, "http://api.yure.fyi")
+        coordinator.async_config_entry_first_refresh.assert_awaited_once()
+        hass.config_entries.async_forward_entry_setups.assert_awaited_once_with(entry, ["sensor"])
+        self.assertIs(entry.runtime_data, coordinator)
 
 
 class Response:

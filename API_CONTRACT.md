@@ -1,6 +1,6 @@
 # Yure FYI API contract, v1 (prototype)
 
-The integration requires the endpoints below under the configured base URL. Responses are UTF-8 JSON. This contract is proposed; no API service is included in this repository.
+The integration requires the endpoints below under `http://api.yure.fyi`. Responses are UTF-8 JSON. This contract is proposed; no API service is included in this repository.
 
 ## Earthquake record
 

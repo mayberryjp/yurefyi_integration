@@ -1,7 +1,7 @@
 """Constants for Yure FYI."""
 
 DOMAIN = "yure_fyi"
-CONF_API_URL = "api_url"
+API_URL = "http://api.yure.fyi"
 CONF_PREFECTURES = "prefectures"
 CONF_ANY_PREFECTURE = "any_prefecture"
 CONF_LARGE = "large_earthquake"

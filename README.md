@@ -1,6 +1,6 @@
 # Yure FYI
 
-A prototype Home Assistant custom integration and dashboard card for earthquakes observed in Japan. It requires a separate API implementing [API_CONTRACT.md](API_CONTRACT.md); no API service is included in this repository. A local mock is included for development.
+A prototype Home Assistant custom integration and dashboard card for earthquakes observed in Japan. It connects to `http://api.yure.fyi`, which must implement [API_CONTRACT.md](API_CONTRACT.md); no API service is included in this repository. A local mock is included for client development.
 
 **Not an earthquake early-warning or safety system.** The integration polls at a configurable interval (60 seconds by default), depends on the network and API, and can miss or delay data.
 
@@ -27,7 +27,7 @@ An adapter that samples the fetcher database can miss intermediate changes and c
 1. In Home Assistant, open **HACS**, select the three-dot menu, and choose **Custom repositories**.
 2. Add `https://github.com/mayberryjp/yurefyi_integration` with the type **Integration**.
 3. Find **Yure FYI** in HACS and download it, then restart Home Assistant.
-4. In **Settings → Devices & services → Add integration**, select **Yure FYI**. Enter the base URL of a service implementing the API contract and select prefectures and/or aggregates.
+4. In **Settings → Devices & services → Add integration**, select **Yure FYI** and select prefectures and/or aggregates.
 5. Use **Configure** on the integration to change selections or the polling interval (60–3,600 seconds). Deselected entities are removed from the entity registry; selecting them again creates them again.
 
 This is a custom repository, not a default HACS listing. HACS installs from the default branch when there are no releases. Home Assistant 2026.3 or later displays the included integration icon. Installing the integration with HACS does not automatically install the card below.
@@ -73,7 +73,7 @@ actions:
 
 ## Local mock
 
-Requires Node.js. Start `node mock-api\server.js`. The mock listens on `127.0.0.1:8099` by default; if Home Assistant runs on another machine or in a container, set `HOST` to an appropriate interface and use a reachable address. **Only expose the mock on a trusted network:** it has no authentication and accepts writes.
+Requires Node.js. Start `node mock-api\server.js`. The mock listens on `127.0.0.1:8099` by default; if a test client runs on another machine or in a container, set `HOST` to an appropriate interface and use a reachable address. The integration itself always uses the fixed API URL; the mock is for client tests. **Only expose the mock on a trusted network:** it has no authentication and accepts writes.
 
 With PowerShell, add a test change:
 
@@ -82,7 +82,7 @@ $body = @{ type = 'created'; earthquake = @{ id = 'test-1'; revision = 1; occurr
 Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:8099/mock/change' -ContentType 'application/json' -Body $body;
 ```
 
-Changes sent before setup appear in the baseline but do not fire automation events. The mock keeps everything in memory. Restarting it expires existing cursors: remove and re-add the test integration to resync.
+The mock keeps everything in memory. Restarting it expires existing cursors, so test clients must take a new snapshot.
 
 ## Development
 
