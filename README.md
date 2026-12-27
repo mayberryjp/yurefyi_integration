@@ -18,11 +18,19 @@ The API must retain the change log long enough to cover downtime. On cursor expi
 
 ## Install
 
-1. Copy `custom_components/yure_fyi` into your Home Assistant configuration directory under `custom_components/yure_fyi`, then restart Home Assistant.
-2. In **Settings → Devices & services → Add integration**, select **Yure FYI**. Enter the API base URL and select prefectures and/or aggregates.
-3. Use **Configure** on the integration to change selections. Deselected entities are removed from the entity registry; selecting them again creates them again.
+### HACS
 
-This repository has the HACS integration layout, but is not yet a published HACS repository. Before publishing to HACS, add the required brand icon. A release is recommended but optional. Installing the integration with HACS does not automatically install the card below; publish the card as a separate HACS dashboard plugin if desired.
+1. In Home Assistant, open **HACS**, select the three-dot menu, and choose **Custom repositories**.
+2. Add `https://github.com/mayberryjp/yurefyi_integration` with the type **Integration**.
+3. Find **Yure FYI** in HACS and download it, then restart Home Assistant.
+4. In **Settings → Devices & services → Add integration**, select **Yure FYI**. Enter the base URL of a service implementing the API contract and select prefectures and/or aggregates.
+5. Use **Configure** on the integration to change selections. Deselected entities are removed from the entity registry; selecting them again creates them again.
+
+This is a custom repository, not a default HACS listing. HACS installs from the default branch when there are no releases. The required brand icon must be added before applying for a default listing. Installing the integration with HACS does not automatically install the card below.
+
+### Manual installation
+
+Copy `custom_components/yure_fyi` into your Home Assistant configuration directory under `custom_components/yure_fyi`, restart Home Assistant, and complete the integration setup described above.
 
 ### Upgrading from Japan Shaking
 
